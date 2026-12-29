@@ -1,17 +1,23 @@
-# gestion_flotte
+# Gestion de flotte
 
-A new Flutter project.
+Application mobile développée avec Flutter dans le cadre du projet d'examen de développement mobile.
 
-## Getting Started
+## Présentation
 
-This project is a starting point for a Flutter application.
+L'application permet de gérer une flotte de véhicules, les conducteurs, les stations-service et les bons de carburant.
 
-A few resources to get you started if this is your first Flutter project:
+## Technologies utilisées
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+- Flutter et Dart
+- SQLite
+- Firebase
+- Google ML Kit (reconnaissance de texte OCR)
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Fonctionnalités principales
+
+- Authentification des utilisateurs
+- Gestion des véhicules et des conducteurs
+- Gestion des stations-service
+- Enregistrement et suivi des bons de carburant
+- Scan des tickets de carburant
+- Tableau de bord et statistiques
