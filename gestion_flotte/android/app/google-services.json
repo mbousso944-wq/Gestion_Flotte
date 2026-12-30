@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "392487891247",
+    "project_id": "gestion-flotte-18473",
+    "storage_bucket": "gestion-flotte-18473.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:392487891247:android:e2a27d8a78530c519971da",
+        "android_client_info": {
+          "package_name": "com.example.gestion_flotte"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDXlO77jb7n7kotQ6lK7BjKNBdsFLFAles"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
