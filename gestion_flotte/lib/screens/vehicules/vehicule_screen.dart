@@ -1,7 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../models/affectation.dart';
+import '../../models/conducteur.dart';
 import '../../models/vehicule.dart';
+import '../../repositories/affectation_repository.dart';
+import '../../repositories/conducteur_repository.dart';
 import '../../repositories/vehicule_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_empty_state.dart';
@@ -280,10 +284,18 @@ class _VehiculeFormulaireDialogState extends State<_VehiculeFormulaireDialog> {
 
 class _VehiculeScreenState extends State<VehiculeScreen> {
   final VehiculeRepository _repository = VehiculeRepository();
+  final AffectationRepository _affectationRepository = AffectationRepository();
+  final ConducteurRepository _conducteurRepository = ConducteurRepository();
   final TextEditingController _rechercheController = TextEditingController();
 
   List<Vehicule> _vehicules = [];
+  List<Affectation> _affectations = [];
+  List<Conducteur> _conducteurs = [];
   String _recherche = '';
+  String _filtreEtat = 'Tous';
+  String _filtreType = 'Tous';
+  String _filtreCarburant = 'Tous';
+  String _filtreAffectation = 'Tous';
   bool _chargement = true;
 
   @override
@@ -305,12 +317,18 @@ class _VehiculeScreenState extends State<VehiculeScreen> {
 
   Future<void> chargerVehicules() async {
     try {
-      final resultat = await _repository.obtenirVehicules();
+      final resultats = await Future.wait([
+        _repository.obtenirVehicules(),
+        _affectationRepository.obtenirAffectations(),
+        _conducteurRepository.obtenirConducteurs(),
+      ]);
 
       if (!mounted) return;
 
       setState(() {
-        _vehicules = resultat;
+        _vehicules = resultats[0] as List<Vehicule>;
+        _affectations = resultats[1] as List<Affectation>;
+        _conducteurs = resultats[2] as List<Conducteur>;
         _chargement = false;
       });
     } catch (e) {
@@ -322,14 +340,233 @@ class _VehiculeScreenState extends State<VehiculeScreen> {
   }
 
   List<Vehicule> get _vehiculesFiltres {
-    if (_recherche.isEmpty) return _vehicules;
     final q = _recherche.toLowerCase();
     return _vehicules.where((v) {
-      return v.immatriculation.toLowerCase().contains(q) ||
+      final correspondRecherche =
+          q.isEmpty ||
+          v.immatriculation.toLowerCase().contains(q) ||
           v.marque.toLowerCase().contains(q) ||
           v.modele.toLowerCase().contains(q) ||
           v.type.toLowerCase().contains(q);
+      final correspondEtat = switch (_filtreEtat) {
+        'Actifs' => v.etat == 'Actif' || v.etat == 'Disponible',
+        'En maintenance' => v.etat == 'En maintenance',
+        'Immobilisés' => v.etat == 'Immobilisé' || v.etat == 'Hors service',
+        'Tous' => true,
+        _ => v.etat == _filtreEtat,
+      };
+      final correspondAffectation = switch (_filtreAffectation) {
+        'Affectés' => _estAffecte(v),
+        'Non affectés' => !_estAffecte(v),
+        _ => true,
+      };
+
+      return correspondRecherche &&
+          correspondEtat &&
+          (_filtreType == 'Tous' || v.type == _filtreType) &&
+          (_filtreCarburant == 'Tous' || v.carburant == _filtreCarburant) &&
+          correspondAffectation;
     }).toList();
+  }
+
+  bool _estAffecte(Vehicule vehicule) => _affectations.any(
+    (affectation) =>
+        affectation.vehiculeId == vehicule.id && affectation.dateFin == null,
+  );
+
+  Conducteur? _conducteurAffecte(Vehicule vehicule) {
+    final affectationsActives = _affectations.where(
+      (affectation) =>
+          affectation.vehiculeId == vehicule.id && affectation.dateFin == null,
+    );
+    if (affectationsActives.isEmpty) return null;
+    final conducteurId = affectationsActives.first.conducteurId;
+    final conducteurs = _conducteurs.where((c) => c.id == conducteurId);
+    return conducteurs.isEmpty ? null : conducteurs.first;
+  }
+
+  int get _nombreFiltresActifs => [
+    _filtreEtat != 'Tous',
+    _filtreType != 'Tous',
+    _filtreCarburant != 'Tous',
+    _filtreAffectation != 'Tous',
+  ].where((actif) => actif).length;
+
+  bool get _aFiltresOuRecherche =>
+      _recherche.isNotEmpty || _nombreFiltresActifs > 0;
+
+  List<String> _valeursDistinctes(Iterable<String> valeurs) {
+    final triees = valeurs.toSet().toList()..sort();
+    return ['Tous', ...triees];
+  }
+
+  Future<void> _ouvrirFiltres() async {
+    final resultat = await showModalBottomSheet<Map<String, String>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) {
+        var etat = _filtreEtat;
+        var type = _filtreType;
+        var carburant = _filtreCarburant;
+        var affectation = _filtreAffectation;
+
+        Widget filtre({
+          required String titre,
+          required String valeur,
+          required List<String> options,
+          required ValueChanged<String?> onChanged,
+        }) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: DropdownButtonFormField<String>(
+              initialValue: valeur,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: titre),
+              items: options
+                  .map(
+                    (option) =>
+                        DropdownMenuItem(value: option, child: Text(option)),
+                  )
+                  .toList(),
+              onChanged: onChanged,
+            ),
+          );
+        }
+
+        return StatefulBuilder(
+          builder: (context, setModalState) => SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Filtrer la flotte',
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    filtre(
+                      titre: 'État',
+                      valeur: etat,
+                      options: [
+                        'Tous',
+                        'Actifs',
+                        'En maintenance',
+                        'Immobilisés',
+                        ..._valeursDistinctes(_vehicules.map((v) => v.etat))
+                            .where(
+                              (option) =>
+                                  option != 'Tous' &&
+                                  ![
+                                    'Actif',
+                                    'Disponible',
+                                    'Immobilisé',
+                                    'Hors service',
+                                    'En maintenance',
+                                  ].contains(option),
+                            ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) setModalState(() => etat = value);
+                      },
+                    ),
+                    filtre(
+                      titre: 'Type de véhicule',
+                      valeur: type,
+                      options: _valeursDistinctes(
+                        _vehicules.map((v) => v.type),
+                      ),
+                      onChanged: (value) {
+                        if (value != null) setModalState(() => type = value);
+                      },
+                    ),
+                    filtre(
+                      titre: 'Carburant',
+                      valeur: carburant,
+                      options: _valeursDistinctes(
+                        _vehicules.map((v) => v.carburant),
+                      ),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setModalState(() => carburant = value);
+                        }
+                      },
+                    ),
+                    filtre(
+                      titre: 'Affectation',
+                      valeur: affectation,
+                      options: const ['Tous', 'Affectés', 'Non affectés'],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setModalState(() => affectation = value);
+                        }
+                      },
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton(
+                            onPressed: () => Navigator.pop(context, {
+                              'etat': 'Tous',
+                              'type': 'Tous',
+                              'carburant': 'Tous',
+                              'affectation': 'Tous',
+                            }),
+                            child: const Text('Effacer'),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 2,
+                          child: ElevatedButton(
+                            onPressed: () => Navigator.pop(context, {
+                              'etat': etat,
+                              'type': type,
+                              'carburant': carburant,
+                              'affectation': affectation,
+                            }),
+                            child: const Text('Afficher les véhicules'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    if (resultat == null || !mounted) return;
+    setState(() {
+      _filtreEtat = resultat['etat']!;
+      _filtreType = resultat['type']!;
+      _filtreCarburant = resultat['carburant']!;
+      _filtreAffectation = resultat['affectation']!;
+    });
+  }
+
+  void _effacerFiltres() {
+    _rechercheController.clear();
+    setState(() {
+      _filtreEtat = 'Tous';
+      _filtreType = 'Tous';
+      _filtreCarburant = 'Tous';
+      _filtreAffectation = 'Tous';
+    });
   }
 
   Color _couleurEtat(String etat) {
@@ -439,6 +676,7 @@ class _VehiculeScreenState extends State<VehiculeScreen> {
 
   Widget _carteVehicule(Vehicule vehicule) {
     final couleurEtat = _couleurEtat(vehicule.etat);
+    final conducteurAffecte = _conducteurAffecte(vehicule);
 
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -555,6 +793,45 @@ class _VehiculeScreenState extends State<VehiculeScreen> {
                   SyncStatusBadge(statutSync: vehicule.statutSync),
                 ],
               ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Icon(
+                    conducteurAffecte == null
+                        ? Icons.person_off_outlined
+                        : Icons.person_outline,
+                    size: 17,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      conducteurAffecte != null
+                          ? '${conducteurAffecte.prenom} ${conducteurAffecte.nom}'
+                          : 'Aucun conducteur affecté',
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 13,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const Text(
+                    'Voir détails',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.arrow_forward_ios,
+                    size: 12,
+                    color: AppColors.primary,
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -562,13 +839,67 @@ class _VehiculeScreenState extends State<VehiculeScreen> {
     );
   }
 
+  Widget _carteResume(String titre, int valeur, IconData icone, Color couleur) {
+    return Expanded(
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.md,
+          ),
+          child: Column(
+            children: [
+              Icon(icone, color: couleur, size: 20),
+              const SizedBox(height: 4),
+              Text(
+                '$valeur',
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                titre,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 11,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _filtreEtatRapide(String valeur, String libelle) {
+    return ChoiceChip(
+      label: Text(libelle),
+      selected: _filtreEtat == valeur,
+      onSelected: (_) => setState(() => _filtreEtat = valeur),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final liste = _vehiculesFiltres;
+    final actifs = _vehicules
+        .where((v) => v.etat == 'Actif' || v.etat == 'Disponible')
+        .length;
+    final maintenance = _vehicules
+        .where((v) => v.etat == 'En maintenance')
+        .length;
+    final immobilises = _vehicules
+        .where((v) => v.etat == 'Immobilisé' || v.etat == 'Hors service')
+        .length;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Véhicules'),
+        title: const Text('Flotte'),
         actions: [
           IconButton(
             onPressed: chargerVehicules,
@@ -586,38 +917,108 @@ class _VehiculeScreenState extends State<VehiculeScreen> {
                     AppSpacing.lg,
                     AppSpacing.lg,
                     AppSpacing.lg,
-                    AppSpacing.sm,
+                    AppSpacing.md,
                   ),
-                  child: TextField(
-                    controller: _rechercheController,
-                    decoration: InputDecoration(
-                      labelText: 'Rechercher (plaque, marque, modèle)',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: _recherche.isNotEmpty
-                          ? IconButton(
-                              onPressed: () => _rechercheController.clear(),
-                              icon: const Icon(Icons.clear),
-                            )
-                          : null,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${_vehicules.length} véhicule${_vehicules.length > 1 ? 's' : ''} dans votre parc',
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Row(
+                        children: [
+                          _carteResume(
+                            'Actifs',
+                            actifs,
+                            Icons.check_circle_outline,
+                            AppColors.success,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          _carteResume(
+                            'Maintenance',
+                            maintenance,
+                            Icons.build_outlined,
+                            AppColors.warning,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          _carteResume(
+                            'Immobilisés',
+                            immobilises,
+                            Icons.error_outline,
+                            AppColors.error,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _rechercheController,
+                              decoration: InputDecoration(
+                                hintText: 'Plaque, marque, modèle...',
+                                prefixIcon: const Icon(Icons.search),
+                                suffixIcon: _recherche.isNotEmpty
+                                    ? IconButton(
+                                        onPressed: () =>
+                                            _rechercheController.clear(),
+                                        icon: const Icon(Icons.clear),
+                                      )
+                                    : null,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Badge(
+                            isLabelVisible: _nombreFiltresActifs > 0,
+                            label: Text('$_nombreFiltresActifs'),
+                            child: IconButton.filledTonal(
+                              onPressed: _ouvrirFiltres,
+                              tooltip: 'Filtres avancés',
+                              icon: const Icon(Icons.tune),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _filtreEtatRapide('Tous', 'Tous'),
+                            const SizedBox(width: AppSpacing.sm),
+                            _filtreEtatRapide('Actifs', 'Actifs'),
+                            const SizedBox(width: AppSpacing.sm),
+                            _filtreEtatRapide('En maintenance', 'Maintenance'),
+                            const SizedBox(width: AppSpacing.sm),
+                            _filtreEtatRapide('Immobilisés', 'Immobilisés'),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 Expanded(
                   child: liste.isEmpty
                       ? AppEmptyState(
                           icone: Icons.directions_car_outlined,
-                          titre: _recherche.isNotEmpty
+                          titre: _aFiltresOuRecherche
                               ? 'Aucun véhicule trouvé'
                               : 'Aucun véhicule enregistré',
-                          description: _recherche.isNotEmpty
-                              ? 'Essayez une autre immatriculation ou marque.'
+                          description: _aFiltresOuRecherche
+                              ? 'Modifiez vos filtres ou votre recherche.'
                               : 'Ajoutez votre premier véhicule pour démarrer.',
-                          actionLabel: _recherche.isEmpty
-                              ? 'Ajouter un véhicule'
-                              : null,
-                          onAction: _recherche.isEmpty
-                              ? () => ouvrirFormulaire()
-                              : null,
+                          actionLabel: _aFiltresOuRecherche
+                              ? 'Effacer les filtres'
+                              : 'Ajouter un véhicule',
+                          onAction: _aFiltresOuRecherche
+                              ? _effacerFiltres
+                              : () => ouvrirFormulaire(),
                         )
                       : RefreshIndicator(
                           onRefresh: chargerVehicules,

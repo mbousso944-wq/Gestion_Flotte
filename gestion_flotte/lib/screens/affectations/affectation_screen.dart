@@ -52,10 +52,41 @@ class _AffectationScreenState extends State<AffectationScreen> {
 
       if (!mounted) return;
 
+      final affectations = resultats[2] as List<Affectation>;
+      final conducteursDisponibles = (resultats[0] as List<Conducteur>)
+          .where(
+            (conducteur) => !affectations.any(
+              (affectation) =>
+                  affectation.conducteurId == conducteur.id &&
+                  affectation.dateFin == null,
+            ),
+          )
+          .toList();
+      final vehiculesDisponibles = (resultats[1] as List<Vehicule>)
+          .where(
+            (vehicule) =>
+                (vehicule.etat == 'Actif' ||
+                    vehicule.etat == 'Disponible') &&
+                !affectations.any(
+                  (affectation) =>
+                      affectation.vehiculeId == vehicule.id &&
+                      affectation.dateFin == null,
+                ),
+          )
+          .toList();
+
       setState(() {
-        _conducteurs = resultats[0] as List<Conducteur>;
-        _vehicules = resultats[1] as List<Vehicule>;
-        _affectations = resultats[2] as List<Affectation>;
+        _conducteurs = conducteursDisponibles;
+        _vehicules = vehiculesDisponibles;
+        _affectations = affectations;
+        if (_conducteurSelectionne != null &&
+            !_conducteurs.any((c) => c.id == _conducteurSelectionne!.id)) {
+          _conducteurSelectionne = null;
+        }
+        if (_vehiculeSelectionne != null &&
+            !_vehicules.any((v) => v.id == _vehiculeSelectionne!.id)) {
+          _vehiculeSelectionne = null;
+        }
         _chargement = false;
       });
     } catch (e) {

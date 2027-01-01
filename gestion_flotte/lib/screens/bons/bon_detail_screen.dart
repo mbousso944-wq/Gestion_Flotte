@@ -19,6 +19,8 @@ class BonDetailScreen extends StatelessWidget {
   final VoidCallback onModifier;
   final VoidCallback onModifierStatut;
   final VoidCallback onSupprimer;
+  final VoidCallback? onValider;
+  final VoidCallback? onRejeter;
 
   const BonDetailScreen({
     super.key,
@@ -31,6 +33,8 @@ class BonDetailScreen extends StatelessWidget {
     required this.onModifier,
     required this.onModifierStatut,
     required this.onSupprimer,
+    this.onValider,
+    this.onRejeter,
   });
 
   String _formaterDateHeure(String iso) {
@@ -324,6 +328,46 @@ class BonDetailScreen extends StatelessWidget {
 
           if (!lectureSeule) ...[
             const SizedBox(height: AppSpacing.xl),
+            if (bon.statut == 'cree' ||
+                bon.statut == 'en_attente_validation') ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: onValider == null
+                          ? null
+                          : () {
+                              Navigator.pop(context);
+                              onValider!();
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.success,
+                      ),
+                      icon: const Icon(Icons.check_circle_outline),
+                      label: const Text('Valider'),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: onRejeter == null
+                          ? null
+                          : () {
+                              Navigator.pop(context);
+                              onRejeter!();
+                            },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.error,
+                        side: const BorderSide(color: AppColors.error),
+                      ),
+                      icon: const Icon(Icons.cancel_outlined),
+                      label: const Text('Rejeter'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
             ElevatedButton.icon(
               onPressed: () {
                 Navigator.pop(context);

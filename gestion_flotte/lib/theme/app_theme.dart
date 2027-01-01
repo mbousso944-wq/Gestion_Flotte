@@ -10,12 +10,12 @@ class AppColors {
 
   // Surfaces et arrière-plans
   static const Color surface = Color(0xFFFFFFFF); // Cartes
-  static const Color background = Color(0xFFF3F4F6); // Arrière-plan général
-  static const Color border = Color(0xFFE5E7EB); // Bordures discrètes
+  static const Color background = Color(0xFFF4F7FC); // Arrière-plan général
+  static const Color border = Color(0xFFE2EAF4); // Bordures discrètes
 
   // Textes
   static const Color textPrimary = Color(0xFF111827);
-  static const Color textSecondary = Color(0xFF6B7280);
+  static const Color textSecondary = Color(0xFF64748B);
 
   // Couleurs sémantiques
   static const Color success = Color(0xFF16A34A); // Vert
@@ -70,18 +70,18 @@ class AppTheme {
 
       // Barre d'application
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
+        foregroundColor: AppColors.primary,
         elevation: 0,
-        scrolledUnderElevation: 1,
+        scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          color: Colors.white,
-          fontSize: 19,
-          fontWeight: FontWeight.w600,
+          color: AppColors.primary,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
           letterSpacing: 0.2,
         ),
-        iconTheme: IconThemeData(color: Colors.white),
+        iconTheme: IconThemeData(color: AppColors.primary),
       ),
 
       // Cartes blanches épurées avec bordure légère
@@ -98,7 +98,7 @@ class AppTheme {
       // Champs de formulaire
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surface,
+        fillColor: AppColors.background,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
           vertical: 14,
@@ -132,7 +132,7 @@ class AppTheme {
       // Boutons principaux
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
+          backgroundColor: AppColors.secondary,
           foregroundColor: Colors.white,
           disabledBackgroundColor: AppColors.border,
           disabledForegroundColor: AppColors.textSecondary,
@@ -178,7 +178,7 @@ class AppTheme {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: AppColors.secondary,
         foregroundColor: Colors.white,
-        elevation: 2,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),

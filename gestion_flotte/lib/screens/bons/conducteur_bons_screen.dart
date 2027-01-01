@@ -133,6 +133,92 @@ class _ConducteurBonsScreenState extends State<ConducteurBonsScreen> {
     }
   }
 
+  Widget _construireResume(List<Map<String, Object?>> bons) {
+    var enCours = 0;
+    var montantEnCours = 0.0;
+    for (final bon in bons) {
+      final statut = bon['statut']?.toString();
+      if (statut == 'cree' || statut == 'en_attente_validation') {
+        enCours++;
+        montantEnCours += (bon['montant_total'] as num?)?.toDouble() ?? 0;
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'ESPACE CONDUCTEUR',
+          style: TextStyle(
+            color: AppColors.secondary,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        const Text(
+          'Suivi de vos bons',
+          style: TextStyle(
+            color: AppColors.primary,
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColors.primary, Color(0xFF1E3A5F)],
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'BONS EN COURS',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.6,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '$enCours bon${enCours > 1 ? 's' : ''}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '${montantEnCours.round()} FCFA en attente de validation',
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        const Text(
+          'Bons récents',
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -189,15 +275,16 @@ class _ConducteurBonsScreenState extends State<ConducteurBonsScreen> {
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(AppSpacing.xl),
-                children: const [
-                  SizedBox(height: 110),
-                  Icon(
+                children: [
+                  _construireResume(bons),
+                  const SizedBox(height: AppSpacing.xl),
+                  const Icon(
                     Icons.receipt_long_outlined,
                     color: AppColors.textSecondary,
                     size: 52,
                   ),
-                  SizedBox(height: AppSpacing.lg),
-                  Text(
+                  const SizedBox(height: AppSpacing.lg),
+                  const Text(
                     'Aucun bon pour le moment',
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -206,8 +293,8 @@ class _ConducteurBonsScreenState extends State<ConducteurBonsScreen> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  SizedBox(height: AppSpacing.sm),
-                  Text(
+                  const SizedBox(height: AppSpacing.sm),
+                  const Text(
                     'Les bons associés à votre profil apparaîtront ici.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppColors.textSecondary),
@@ -222,11 +309,13 @@ class _ConducteurBonsScreenState extends State<ConducteurBonsScreen> {
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(AppSpacing.lg),
-              itemCount: bons.length,
+              itemCount: bons.length + 1,
               separatorBuilder: (context, index) =>
                   const SizedBox(height: AppSpacing.md),
               itemBuilder: (context, index) {
-                final bon = bons[index];
+                if (index == 0) return _construireResume(bons);
+
+                final bon = bons[index - 1];
                 final statut = bon['statut']?.toString() ?? 'cree';
                 final couleur = _couleurStatut(statut);
 

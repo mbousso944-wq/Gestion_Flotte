@@ -865,6 +865,32 @@ class _BonScreenState extends State<BonScreen> {
     }
   }
 
+  Future<void> _validerBon(BonCarburant bon) async {
+    if (widget.conducteurId != null) return;
+    try {
+      await _bonRepository.modifierStatut(bon.id!, 'valide');
+      await _chargerDonnees();
+      if (!mounted) return;
+      _afficherMessage('Bon validé avec succès.');
+    } catch (e) {
+      if (!mounted) return;
+      _afficherMessage('Erreur lors de la validation : $e', erreur: true);
+    }
+  }
+
+  Future<void> _rejeterBon(BonCarburant bon) async {
+    if (widget.conducteurId != null) return;
+    try {
+      await _bonRepository.modifierStatut(bon.id!, 'rejete');
+      await _chargerDonnees();
+      if (!mounted) return;
+      _afficherMessage('Bon rejeté.');
+    } catch (e) {
+      if (!mounted) return;
+      _afficherMessage('Erreur lors du rejet : $e', erreur: true);
+    }
+  }
+
   Future<void> _supprimerBon(BonCarburant bon) async {
     if (widget.conducteurId != null) return;
 
@@ -921,6 +947,8 @@ class _BonScreenState extends State<BonScreen> {
           onModifier: () => _preparerModification(bon),
           onModifierStatut: () => _modifierStatut(bon),
           onSupprimer: () => _supprimerBon(bon),
+          onValider: () => _validerBon(bon),
+          onRejeter: () => _rejeterBon(bon),
         ),
       ),
     );
