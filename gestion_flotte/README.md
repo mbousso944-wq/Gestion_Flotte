@@ -118,43 +118,11 @@ match /bons_carburant/{bonId} {
 }
 ```
 
-### Photos des bons (Firebase Storage)
+### Photos des bons et forfait Firebase
 
-La synchronisation téléverse les photos dans
-`bons/{conducteurSyncId}/{bonSyncId}`. Les règles Storage doivent autoriser le
-conducteur propriétaire et les gestionnaires, et limiter la taille et le type
-des fichiers. À intégrer à vos règles Storage existantes :
-
-```text
-rules_version = '2';
-service firebase.storage {
-  match /b/{bucket}/o {
-    function profil() {
-      return firestore.get(
-        /databases/(default)/documents/users/$(request.auth.uid)
-      ).data;
-    }
-
-    function peutAccederAuBon(conducteurSyncId) {
-      return request.auth != null
-        && (profil().role == "gestionnaire"
-          || profil().conducteur_sync_id == conducteurSyncId);
-    }
-
-    match /bons/{conducteurSyncId}/{bonSyncId} {
-      allow read: if peutAccederAuBon(conducteurSyncId);
-      allow create, update: if peutAccederAuBon(conducteurSyncId)
-        && request.resource.size <= 10 * 1024 * 1024
-        && request.resource.contentType.matches(
-          "image/(jpeg|png|webp|heic|heif)"
-        );
-      allow delete: if request.auth != null
-        && profil().role == "gestionnaire";
-    }
-  }
-}
-```
-
-Sans ces règles Storage, le téléversement sera refusé par Firebase. La photo
-distante est affichée depuis son URL dans le détail du bon ; le chemin local
-SQLite n’est jamais utilisé comme chemin partagé.
+Les photos des tickets sont conservées sur l’appareil avec le bon. La
+synchronisation gratuite via Cloud Firestore envoie les données du bon, mais
+pas son fichier image. L’affichage de la photo reste disponible sur l’appareil
+où elle a été prise. Le téléversement et le partage des images entre appareils
+nécessitent un service de stockage Firebase distinct, non activé pour éviter
+le passage au forfait payant.

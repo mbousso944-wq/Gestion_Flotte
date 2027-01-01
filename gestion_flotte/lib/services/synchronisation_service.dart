@@ -1,9 +1,6 @@
-import 'dart:io';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
-import 'package:path/path.dart' as p;
 
 import '../database/database_helper.dart';
 import 'firebase_service.dart';
@@ -202,48 +199,7 @@ class SynchronisationService {
 
       final syncId = bon['sync_id'] as String;
       final conducteurSyncId = conducteurs.first['sync_id'] as String;
-      final cheminImage = bon['chemin_image'] as String?;
-      var imageUrl = bon['image_url'] as String?;
-
-      if (cheminImage != null && cheminImage.trim().isNotEmpty) {
-        final fichierImage = File(cheminImage);
-        if (await fichierImage.exists()) {
-          final extension = p.extension(cheminImage).toLowerCase();
-          final typeContenu = switch (extension) {
-            '.jpg' || '.jpeg' => 'image/jpeg',
-            '.png' => 'image/png',
-            '.webp' => 'image/webp',
-            '.heic' => 'image/heic',
-            '.heif' => 'image/heif',
-            _ => throw StateError(
-              'Format de photo non pris en charge pour le bon $syncId.',
-            ),
-          };
-
-          final referenceImage = FirebaseStorage.instance
-              .ref()
-              .child('bons')
-              .child(conducteurSyncId)
-              .child(syncId);
-          final televersement = await referenceImage.putFile(
-            fichierImage,
-            SettableMetadata(contentType: typeContenu),
-          );
-          imageUrl = await televersement.ref.getDownloadURL();
-
-          await db.update(
-            'bons_carburant',
-            {'image_url': imageUrl},
-            where: 'id = ?',
-            whereArgs: [bon['id']],
-          );
-        } else if (imageUrl == null || imageUrl.trim().isEmpty) {
-          throw StateError(
-            'Photo locale introuvable pour le bon $syncId ; '
-            'le bon reste à synchroniser.',
-          );
-        }
-      }
+      final imageUrl = bon['image_url'] as String?;
 
       // Préparer les données pour Firestore
       final donnees = {
