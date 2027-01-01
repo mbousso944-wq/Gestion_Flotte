@@ -55,6 +55,7 @@ class DashboardScreenState extends State<DashboardScreen> {
   double _totalLitres = 0;
   double _depensesTotales = 0;
   double _depensesMois = 0;
+  List<double> _depensesDerniersJours = List<double>.filled(7, 0);
   double? _consoMoyenne;
 
   @override
@@ -92,6 +93,13 @@ class DashboardScreenState extends State<DashboardScreen> {
       final enAttenteSync = resultats[4] as int;
 
       final maintenant = DateTime.now();
+      final finPeriode = DateTime(
+        maintenant.year,
+        maintenant.month,
+        maintenant.day,
+      );
+      final debutPeriode = finPeriode.subtract(const Duration(days: 6));
+      final depensesDerniersJours = List<double>.filled(7, 0);
       double litres = 0;
       double depenses = 0;
       double depensesMois = 0;
@@ -110,6 +118,13 @@ class DashboardScreenState extends State<DashboardScreen> {
             date.year == maintenant.year &&
             date.month == maintenant.month) {
           depensesMois += bon.montantTotal;
+        }
+        if (date != null) {
+          final jour = DateTime(date.year, date.month, date.day);
+          final index = jour.difference(debutPeriode).inDays;
+          if (index >= 0 && index < depensesDerniersJours.length) {
+            depensesDerniersJours[index] += bon.montantTotal;
+          }
         }
 
         if (bon.statut == 'valide') bonsValides++;
@@ -152,6 +167,7 @@ class DashboardScreenState extends State<DashboardScreen> {
         _totalLitres = litres;
         _depensesTotales = depenses;
         _depensesMois = depensesMois;
+        _depensesDerniersJours = depensesDerniersJours;
         _consoMoyenne = nbVehiculesCalculables > 0
             ? sommeConso / nbVehiculesCalculables
             : null;
@@ -388,6 +404,113 @@ class DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Widget _construireGraphiqueDepenses() {
+    final maximum = _depensesDerniersJours.fold<double>(
+      0,
+      (courant, montant) => montant > courant ? montant : courant,
+    );
+    final total = _depensesDerniersJours.fold<double>(
+      0,
+      (somme, montant) => somme + montant,
+    );
+    final aujourdHui = DateTime.now();
+    final debutPeriode = DateTime(
+      aujourdHui.year,
+      aujourdHui.month,
+      aujourdHui.day,
+    ).subtract(const Duration(days: 6));
+    const jours = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Dépenses des 7 derniers jours',
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  _formaterMontant(total),
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            SizedBox(
+              height: 92,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: List.generate(_depensesDerniersJours.length, (index) {
+                  final date = debutPeriode.add(Duration(days: index));
+                  final montant = _depensesDerniersJours[index];
+                  final hauteur = maximum == 0
+                      ? 4.0
+                      : (montant / maximum * 60).clamp(4.0, 60.0).toDouble();
+
+                  return Expanded(
+                    child: Tooltip(
+                      message:
+                          '${_formaterMontant(montant)} • '
+                          '${date.day.toString().padLeft(2, '0')}/'
+                          '${date.month.toString().padLeft(2, '0')}',
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: Container(
+                                width: 14,
+                                height: hauteur,
+                                decoration: BoxDecoration(
+                                  color: index == 6
+                                      ? AppColors.secondary
+                                      : AppColors.secondary.withValues(
+                                          alpha: 0.2,
+                                        ),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.pill,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            jours[date.weekday - 1],
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -413,46 +536,68 @@ class DashboardScreenState extends State<DashboardScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 children: [
-                  // En-tête de bienvenue
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [AppColors.primary, Color(0xFF1E3A5F)],
-                      ),
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.16),
-                          blurRadius: 18,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Bonjour, ${_nomAfficheUtilisateur()}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: AppColors.secondary.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                            ),
+                            child: const Icon(
+                              Icons.local_shipping_outlined,
+                              color: AppColors.secondary,
+                            ),
                           ),
+                          const SizedBox(width: AppSpacing.md),
+                          const Text(
+                            'ESPACE GESTIONNAIRE',
+                            style: TextStyle(
+                              color: AppColors.secondary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        'Bonjour, ${_nomAfficheUtilisateur()}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
                         ),
-                        const SizedBox(height: AppSpacing.xs),
-                        const Text(
-                          'Vue d’ensemble réelle de votre flotte et de vos pleins.',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      const Text(
+                        'Vue d’ensemble de votre flotte et de vos pleins.',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 13,
                         ),
-                        const SizedBox(height: AppSpacing.lg),
-                        Row(
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Container(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [AppColors.primary, Color(0xFF1E3A5F)],
+                          ),
+                          borderRadius: BorderRadius.circular(AppRadius.lg),
+                        ),
+                        child: Row(
                           children: [
                             Expanded(
                               child: Column(
@@ -465,9 +610,11 @@ class DashboardScreenState extends State<DashboardScreen> {
                                       fontSize: 12,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: AppSpacing.xs),
                                   Text(
                                     _formaterMontant(_depensesMois),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 19,
@@ -479,7 +626,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                             ),
                             Container(
                               width: 1,
-                              height: 36,
+                              height: 40,
                               color: Colors.white24,
                             ),
                             const SizedBox(width: AppSpacing.lg),
@@ -494,9 +641,11 @@ class DashboardScreenState extends State<DashboardScreen> {
                                       fontSize: 12,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: AppSpacing.xs),
                                   Text(
                                     '${_totalLitres.toStringAsFixed(1)} L',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 19,
@@ -508,8 +657,8 @@ class DashboardScreenState extends State<DashboardScreen> {
                             ),
                           ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
 
                   const SizedBox(height: AppSpacing.lg),
@@ -543,7 +692,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                               sousTitre: '$_nbVehiculesActifs actif(s)',
                               icone: Icons.directions_car_outlined,
                               couleur: AppColors.secondary,
-                              onTap: () => widget.onAllerVersOnglet(2),
+                              onTap: () => widget.onAllerVersOnglet(1),
                             ),
                           ),
                           SizedBox(
@@ -577,7 +726,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                                   '$_nbBonsValides validé(s) • $_nbBonsEnAttente en cours',
                               icone: Icons.receipt_long_outlined,
                               couleur: AppColors.warning,
-                              onTap: () => widget.onAllerVersOnglet(1),
+                              onTap: () => widget.onAllerVersOnglet(2),
                             ),
                           ),
                           SizedBox(
@@ -610,6 +759,10 @@ class DashboardScreenState extends State<DashboardScreen> {
 
                   const SizedBox(height: AppSpacing.xl),
 
+                  _construireGraphiqueDepenses(),
+
+                  const SizedBox(height: AppSpacing.xl),
+
                   // Accès rapides
                   const AppSectionHeader(titre: 'Accès rapides'),
                   const SizedBox(height: AppSpacing.md),
@@ -618,7 +771,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     icone: Icons.receipt_long_outlined,
                     titre: 'Bons de carburant',
                     couleur: AppColors.secondary,
-                    onTap: () => widget.onAllerVersOnglet(1),
+                    onTap: () => widget.onAllerVersOnglet(2),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   _tuileAccesRapide(
