@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_options.dart';
 import 'database/database_helper.dart';
 import 'screens/auth/connexion_screen.dart';
+import 'screens/bons/conducteur_bons_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -57,7 +58,7 @@ class AuthentificationGate extends StatelessWidget {
 
         // Utilisateur connecté
         if (snapshot.hasData) {
-          return const TableauDeBordTemporaire();
+          return const ConducteurBonsScreen();
         }
 
         // Aucun utilisateur connecté

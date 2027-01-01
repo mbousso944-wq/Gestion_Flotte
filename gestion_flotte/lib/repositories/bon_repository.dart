@@ -11,15 +11,21 @@ class BonRepository {
     final db = await _databaseHelper.database;
 
     final donnees = bon.toMap();
-
     donnees.remove('id');
     donnees['statut_sync'] = 'a_synchroniser';
 
-    return await db.insert(
+
+
+    final id = await db.insert(
       'bons_carburant',
       donnees,
       conflictAlgorithm: ConflictAlgorithm.abort,
     );
+
+
+
+
+    return id;
   }
 
   // 2. Récupérer tous les bons
@@ -162,5 +168,96 @@ class BonRepository {
     final db = await _databaseHelper.database;
 
     return await db.delete('bons_carburant', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // 9. Vérifier si un bon identique existe déjà (anti-doublon)
+  Future<bool> existeDoublon({
+    String? numeroBon,
+    required int stationId,
+    required int vehiculeId,
+    required int conducteurId,
+    required String dateHeure,
+    required double kilometrage,
+    required double litres,
+    required double prixUnitaire,
+    int? exclureId,
+  }) async {
+    final db = await _databaseHelper.database;
+
+    if (numeroBon != null && numeroBon.trim().isNotEmpty) {
+      final numeroNormalise = numeroBon.trim().toUpperCase();
+
+      final resultatsNumero = await db.query(
+        'bons_carburant',
+        columns: ['id'],
+        where: exclureId == null
+            ? 'UPPER(numero_bon) = ?'
+            : 'UPPER(numero_bon) = ? AND id != ?',
+        whereArgs: exclureId == null
+            ? [numeroNormalise]
+            : [numeroNormalise, exclureId],
+        limit: 1,
+      );
+
+      if (resultatsNumero.isNotEmpty) {
+        return true;
+      }
+    }
+
+    final jour = dateHeure.length >= 10
+        ? dateHeure.substring(0, 10)
+        : dateHeure;
+
+    final whereClause = exclureId == null
+        ? 'station_id = ? AND vehicule_id = ? AND conducteur_id = ? AND date_heure LIKE ? AND kilometrage = ? AND litres = ? AND prix_unitaire = ?'
+        : 'station_id = ? AND vehicule_id = ? AND conducteur_id = ? AND date_heure LIKE ? AND kilometrage = ? AND litres = ? AND prix_unitaire = ? AND id != ?';
+
+    final whereArgs = <dynamic>[
+      stationId,
+      vehiculeId,
+      conducteurId,
+      '$jour%',
+      kilometrage,
+      litres,
+      prixUnitaire,
+      ?exclureId,
+    ];
+
+    final resultatsDonnees = await db.query(
+      'bons_carburant',
+      columns: ['id'],
+      where: whereClause,
+      whereArgs: whereArgs,
+      limit: 1,
+    );
+
+    return resultatsDonnees.isNotEmpty;
+  }
+
+  // 10. Récupérer le kilométrage maximal déjà enregistré pour un véhicule
+  Future<double?> obtenirDernierKilometrageVehicule(
+    int vehiculeId, {
+    int? exclureBonId,
+  }) async {
+    final db = await _databaseHelper.database;
+
+    final resultats = await db.query(
+      'bons_carburant',
+      columns: ['kilometrage'],
+      where: exclureBonId == null
+          ? 'vehicule_id = ?'
+          : 'vehicule_id = ? AND id != ?',
+      whereArgs: exclureBonId == null
+          ? [vehiculeId]
+          : [vehiculeId, exclureBonId],
+      orderBy: 'kilometrage DESC',
+      limit: 1,
+    );
+
+    if (resultats.isEmpty) {
+      return null;
+    }
+
+    return (resultats.first['kilometrage'] as num).toDouble();
   }
 }
