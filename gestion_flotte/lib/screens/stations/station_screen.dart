@@ -1,7 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../models/station.dart';
 import '../../repositories/station_repository.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/app_empty_state.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/status_badge.dart';
 
 class StationScreen extends StatefulWidget {
   const StationScreen({super.key});
@@ -13,8 +18,8 @@ class StationScreen extends StatefulWidget {
 class _StationScreenState extends State<StationScreen> {
   final StationRepository _repository = StationRepository();
 
-  List<Station> stations = [];
-  bool chargement = true;
+  List<Station> _stations = [];
+  bool _chargement = true;
 
   @override
   void initState() {
@@ -29,42 +34,27 @@ class _StationScreenState extends State<StationScreen> {
       if (!mounted) return;
 
       setState(() {
-        stations = resultat;
-        chargement = false;
+        _stations = resultat;
+        _chargement = false;
       });
     } catch (e) {
       if (!mounted) return;
 
-      setState(() {
-        chargement = false;
-      });
-
-      afficherMessage('Erreur de chargement : $e', erreur: true);
+      setState(() => _chargement = false);
+      AppSnackBar.erreur(context, 'Erreur de chargement : $e');
     }
-  }
-
-  void afficherMessage(String message, {bool erreur = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: erreur ? Colors.red : Colors.green,
-      ),
-    );
   }
 
   Future<void> ouvrirFormulaire({Station? station}) async {
     final formulaireKey = GlobalKey<FormState>();
 
     final nomController = TextEditingController(text: station?.nom ?? '');
-
     final adresseController = TextEditingController(
       text: station?.adresse ?? '',
     );
-
     final localisationController = TextEditingController(
       text: station?.localisation ?? '',
     );
-
     final contactController = TextEditingController(
       text: station?.contact ?? '',
     );
@@ -74,7 +64,7 @@ class _StationScreenState extends State<StationScreen> {
       builder: (dialogContext) {
         return AlertDialog(
           title: Text(
-            station == null ? 'Ajouter une station' : 'Modifier une station',
+            station == null ? 'Ajouter une station' : 'Modifier la station',
           ),
           content: SizedBox(
             width: 400,
@@ -88,8 +78,7 @@ class _StationScreenState extends State<StationScreen> {
                       controller: nomController,
                       decoration: const InputDecoration(
                         labelText: 'Nom de la station',
-                        prefixIcon: Icon(Icons.local_gas_station),
-                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.local_gas_station_outlined),
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
@@ -98,32 +87,29 @@ class _StationScreenState extends State<StationScreen> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 15),
+                    const SizedBox(height: AppSpacing.md),
                     TextFormField(
                       controller: adresseController,
                       decoration: const InputDecoration(
                         labelText: 'Adresse',
-                        prefixIcon: Icon(Icons.location_on),
-                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.location_on_outlined),
                       ),
                     ),
-                    const SizedBox(height: 15),
+                    const SizedBox(height: AppSpacing.md),
                     TextFormField(
                       controller: localisationController,
                       decoration: const InputDecoration(
-                        labelText: 'Localisation GPS (facultatif)',
-                        prefixIcon: Icon(Icons.map),
-                        border: OutlineInputBorder(),
+                        labelText: 'Ville / Localisation',
+                        prefixIcon: Icon(Icons.map_outlined),
                       ),
                     ),
-                    const SizedBox(height: 15),
+                    const SizedBox(height: AppSpacing.md),
                     TextFormField(
                       controller: contactController,
                       keyboardType: TextInputType.phone,
                       decoration: const InputDecoration(
                         labelText: 'Contact téléphonique',
-                        prefixIcon: Icon(Icons.phone),
-                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.phone_outlined),
                       ),
                     ),
                   ],
@@ -138,16 +124,12 @@ class _StationScreenState extends State<StationScreen> {
             ),
             ElevatedButton(
               onPressed: () async {
-                if (!formulaireKey.currentState!.validate()) {
-                  return;
-                }
+                if (!formulaireKey.currentState!.validate()) return;
 
                 try {
                   final nouvelleStation = Station(
                     id: station?.id,
-                    syncId:
-                        station?.syncId ??
-                        DateTime.now().microsecondsSinceEpoch.toString(),
+                    syncId: station?.syncId ?? const Uuid().v4(),
                     nom: nomController.text.trim(),
                     adresse: adresseController.text.trim().isEmpty
                         ? null
@@ -168,17 +150,10 @@ class _StationScreenState extends State<StationScreen> {
                   }
 
                   if (!dialogContext.mounted) return;
-
                   Navigator.pop(dialogContext, true);
                 } catch (e) {
                   if (!dialogContext.mounted) return;
-
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    SnackBar(
-                      content: Text('Erreur : $e'),
-                      backgroundColor: Colors.red,
-                    ),
-                  );
+                  AppSnackBar.erreur(dialogContext, 'Erreur : $e');
                 }
               },
               child: const Text('Enregistrer'),
@@ -195,8 +170,9 @@ class _StationScreenState extends State<StationScreen> {
 
     if (resultat == true && mounted) {
       await chargerStations();
-
-      afficherMessage(
+      if (!mounted) return;
+      AppSnackBar.succes(
+        context,
         station == null
             ? 'Station ajoutée avec succès.'
             : 'Station modifiée avec succès.',
@@ -216,115 +192,179 @@ class _StationScreenState extends State<StationScreen> {
 
       if (!mounted) return;
 
-      afficherMessage(
+      AppSnackBar.succes(
+        context,
         station.active
             ? 'Station désactivée avec succès.'
             : 'Station réactivée avec succès.',
       );
     } catch (e) {
       if (!mounted) return;
-
-      afficherMessage('Erreur : $e', erreur: true);
+      AppSnackBar.erreur(context, 'Erreur : $e');
     }
+  }
+
+  Widget _ligneInfo(IconData icone, String texte) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          Icon(icone, size: 15, color: AppColors.textSecondary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              texte,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _carteStation(Station station) {
+    final couleur = station.active ? AppColors.success : AppColors.error;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: couleur.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  child: Icon(
+                    Icons.local_gas_station_outlined,
+                    color: couleur,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        station.nom,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: 4,
+                        children: [
+                          StatusBadge(
+                            label: station.active ? 'Active' : 'Inactive',
+                            couleur: couleur,
+                          ),
+                          SyncStatusBadge(statutSync: station.statutSync),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => ouvrirFormulaire(station: station),
+                  icon: const Icon(Icons.edit_outlined, size: 20),
+                  color: AppColors.secondary,
+                  tooltip: 'Modifier',
+                ),
+              ],
+            ),
+            if (station.adresse != null ||
+                station.localisation != null ||
+                station.contact != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              const Divider(),
+              if (station.adresse != null)
+                _ligneInfo(Icons.location_on_outlined, station.adresse!),
+              if (station.localisation != null)
+                _ligneInfo(Icons.map_outlined, station.localisation!),
+              if (station.contact != null)
+                _ligneInfo(Icons.phone_outlined, station.contact!),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                onPressed: () => changerStatut(station),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  foregroundColor: station.active
+                      ? AppColors.warning
+                      : AppColors.success,
+                  side: BorderSide(
+                    color:
+                        (station.active ? AppColors.warning : AppColors.success)
+                            .withValues(alpha: 0.4),
+                  ),
+                ),
+                icon: Icon(
+                  station.active
+                      ? Icons.pause_circle_outline
+                      : Icons.check_circle_outline,
+                  size: 18,
+                ),
+                label: Text(station.active ? 'Désactiver' : 'Réactiver'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Gestion des stations')),
-      body: chargement
+      appBar: AppBar(
+        title: const Text('Stations-service'),
+        actions: [
+          IconButton(
+            onPressed: chargerStations,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Actualiser',
+          ),
+        ],
+      ),
+      body: _chargement
           ? const Center(child: CircularProgressIndicator())
-          : stations.isEmpty
-          ? const Center(child: Text('Aucune station enregistrée.'))
+          : _stations.isEmpty
+          ? AppEmptyState(
+              icone: Icons.local_gas_station_outlined,
+              titre: 'Aucune station enregistrée',
+              description: 'Ajoutez une station partenaire pour commencer.',
+              actionLabel: 'Ajouter une station',
+              onAction: () => ouvrirFormulaire(),
+            )
           : RefreshIndicator(
               onRefresh: chargerStations,
               child: ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: stations.length,
-                itemBuilder: (context, index) {
-                  final station = stations[index];
-
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.all(12),
-                      leading: CircleAvatar(
-                        backgroundColor: station.active
-                            ? Colors.green.shade100
-                            : Colors.grey.shade300,
-                        child: Icon(
-                          Icons.local_gas_station,
-                          color: station.active ? Colors.green : Colors.grey,
-                        ),
-                      ),
-                      title: Text(
-                        station.nom,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (station.adresse != null)
-                              Text('Adresse : ${station.adresse}'),
-                            if (station.localisation != null)
-                              Text('Localisation : ${station.localisation}'),
-                            if (station.contact != null)
-                              Text('Contact : ${station.contact}'),
-                            const SizedBox(height: 5),
-                            Text(
-                              station.active ? 'Active' : 'Inactive',
-                              style: TextStyle(
-                                color: station.active
-                                    ? Colors.green
-                                    : Colors.red,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      trailing: PopupMenuButton<String>(
-                        onSelected: (choix) {
-                          if (choix == 'modifier') {
-                            ouvrirFormulaire(station: station);
-                          } else if (choix == 'statut') {
-                            changerStatut(station);
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          const PopupMenuItem(
-                            value: 'modifier',
-                            child: Row(
-                              children: [
-                                Icon(Icons.edit),
-                                SizedBox(width: 8),
-                                Text('Modifier'),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'statut',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  station.active
-                                      ? Icons.block
-                                      : Icons.check_circle,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  station.active ? 'Désactiver' : 'Réactiver',
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  88,
+                ),
+                itemCount: _stations.length,
+                itemBuilder: (context, index) =>
+                    _carteStation(_stations[index]),
               ),
             ),
       floatingActionButton: FloatingActionButton.extended(

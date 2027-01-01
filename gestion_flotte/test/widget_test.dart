@@ -1,30 +1,37 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:gestion_flotte/main.dart';
+import 'package:gestion_flotte/screens/auth/inscription_screen.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('affiche l’inscription avec le rôle conducteur imposé', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: InscriptionScreen()),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('Rôle attribué : Conducteur'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNWidgets(6));
+    expect(find.text('Créer mon compte'), findsOneWidget);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('signale les champs obligatoires avant inscription', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: InscriptionScreen()),
+    );
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.ensureVisible(find.text('Créer mon compte'));
+    await tester.tap(find.text('Créer mon compte'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Saisissez votre prénom.'), findsOneWidget);
+    expect(find.text('Saisissez votre nom.'), findsOneWidget);
+    expect(find.text('Saisissez votre numéro de téléphone.'), findsOneWidget);
+    expect(find.text('Saisissez votre adresse e-mail.'), findsOneWidget);
+    expect(find.text('Choisissez un mot de passe.'), findsOneWidget);
+    expect(find.text('Confirmez votre mot de passe.'), findsOneWidget);
   });
 }

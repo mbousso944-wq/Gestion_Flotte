@@ -1,7 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../models/conducteur.dart';
 import '../../repositories/conducteur_repository.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/app_empty_state.dart';
+import '../../widgets/app_snackbar.dart';
+import '../../widgets/status_badge.dart';
 
 class ConducteurScreen extends StatefulWidget {
   const ConducteurScreen({super.key});
@@ -12,14 +17,27 @@ class ConducteurScreen extends StatefulWidget {
 
 class _ConducteurScreenState extends State<ConducteurScreen> {
   final ConducteurRepository _repository = ConducteurRepository();
+  final TextEditingController _rechercheController = TextEditingController();
 
-  List<Conducteur> conducteurs = [];
-  bool chargement = true;
+  List<Conducteur> _conducteurs = [];
+  String _recherche = '';
+  bool _chargement = true;
 
   @override
   void initState() {
     super.initState();
+    _rechercheController.addListener(() {
+      if (mounted) {
+        setState(() => _recherche = _rechercheController.text.trim());
+      }
+    });
     chargerConducteurs();
+  }
+
+  @override
+  void dispose() {
+    _rechercheController.dispose();
+    super.dispose();
   }
 
   Future<void> chargerConducteurs() async {
@@ -29,46 +47,52 @@ class _ConducteurScreenState extends State<ConducteurScreen> {
       if (!mounted) return;
 
       setState(() {
-        conducteurs = resultat;
-        chargement = false;
+        _conducteurs = resultat;
+        _chargement = false;
       });
     } catch (e) {
       if (!mounted) return;
 
-      setState(() {
-        chargement = false;
-      });
-
-      afficherMessage('Erreur de chargement : $e', erreur: true);
+      setState(() => _chargement = false);
+      AppSnackBar.erreur(context, 'Erreur de chargement : $e');
     }
   }
 
-  void afficherMessage(String message, {bool erreur = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: erreur ? Colors.red : Colors.green,
-      ),
-    );
+  List<Conducteur> get _conducteursFiltres {
+    if (_recherche.isEmpty) return _conducteurs;
+    final q = _recherche.toLowerCase();
+    return _conducteurs.where((c) {
+      return c.nom.toLowerCase().contains(q) ||
+          c.prenom.toLowerCase().contains(q) ||
+          c.telephone.toLowerCase().contains(q) ||
+          (c.numeroPermis ?? '').toLowerCase().contains(q);
+    }).toList();
+  }
+
+  String _initiales(Conducteur conducteur) {
+    final p = conducteur.prenom.trim().isNotEmpty
+        ? conducteur.prenom.trim()[0].toUpperCase()
+        : '';
+    final n = conducteur.nom.trim().isNotEmpty
+        ? conducteur.nom.trim()[0].toUpperCase()
+        : '';
+    final res = '$p$n';
+    return res.isEmpty ? '?' : res;
   }
 
   Future<void> ouvrirFormulaire({Conducteur? conducteur}) async {
     final formulaireKey = GlobalKey<FormState>();
 
     final nomController = TextEditingController(text: conducteur?.nom ?? '');
-
     final prenomController = TextEditingController(
       text: conducteur?.prenom ?? '',
     );
-
     final telephoneController = TextEditingController(
       text: conducteur?.telephone ?? '',
     );
-
     final emailController = TextEditingController(
       text: conducteur?.email ?? '',
     );
-
     final permisController = TextEditingController(
       text: conducteur?.numeroPermis ?? '',
     );
@@ -80,7 +104,7 @@ class _ConducteurScreenState extends State<ConducteurScreen> {
           title: Text(
             conducteur == null
                 ? 'Ajouter un conducteur'
-                : 'Modifier un conducteur',
+                : 'Modifier le conducteur',
           ),
           content: SizedBox(
             width: 400,
@@ -95,8 +119,7 @@ class _ConducteurScreenState extends State<ConducteurScreen> {
                       textCapitalization: TextCapitalization.words,
                       decoration: const InputDecoration(
                         labelText: 'Prénom',
-                        prefixIcon: Icon(Icons.person),
-                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.person_outline),
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
@@ -105,14 +128,13 @@ class _ConducteurScreenState extends State<ConducteurScreen> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 15),
+                    const SizedBox(height: AppSpacing.md),
                     TextFormField(
                       controller: nomController,
                       textCapitalization: TextCapitalization.characters,
                       decoration: const InputDecoration(
                         labelText: 'Nom',
-                        prefixIcon: Icon(Icons.person_outline),
-                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.badge_outlined),
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
@@ -121,35 +143,31 @@ class _ConducteurScreenState extends State<ConducteurScreen> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 15),
+                    const SizedBox(height: AppSpacing.md),
                     TextFormField(
                       controller: telephoneController,
                       keyboardType: TextInputType.phone,
                       decoration: const InputDecoration(
                         labelText: 'Téléphone',
-                        prefixIcon: Icon(Icons.phone),
-                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.phone_outlined),
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
                           return 'Veuillez saisir le téléphone.';
                         }
-
                         if (value.trim().length < 8) {
                           return 'Numéro de téléphone invalide.';
                         }
-
                         return null;
                       },
                     ),
-                    const SizedBox(height: 15),
+                    const SizedBox(height: AppSpacing.md),
                     TextFormField(
                       controller: emailController,
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
                         labelText: 'Adresse e-mail (facultatif)',
-                        prefixIcon: Icon(Icons.email),
-                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.email_outlined),
                       ),
                       validator: (value) {
                         if (value != null &&
@@ -158,18 +176,16 @@ class _ConducteurScreenState extends State<ConducteurScreen> {
                                 .hasMatch(value.trim())) {
                           return 'Adresse e-mail invalide.';
                         }
-
                         return null;
                       },
                     ),
-                    const SizedBox(height: 15),
+                    const SizedBox(height: AppSpacing.md),
                     TextFormField(
                       controller: permisController,
                       textCapitalization: TextCapitalization.characters,
                       decoration: const InputDecoration(
                         labelText: 'Numéro de permis (facultatif)',
-                        prefixIcon: Icon(Icons.badge),
-                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.credit_card_outlined),
                       ),
                     ),
                   ],
@@ -179,23 +195,17 @@ class _ConducteurScreenState extends State<ConducteurScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Annuler'),
             ),
             ElevatedButton(
               onPressed: () async {
-                if (!formulaireKey.currentState!.validate()) {
-                  return;
-                }
+                if (!formulaireKey.currentState!.validate()) return;
 
                 try {
                   final nouveauConducteur = Conducteur(
                     id: conducteur?.id,
-                    syncId:
-                        conducteur?.syncId ??
-                        DateTime.now().microsecondsSinceEpoch.toString(),
+                    syncId: conducteur?.syncId ?? const Uuid().v4(),
                     userId: conducteur?.userId,
                     prenom: prenomController.text.trim(),
                     nom: nomController.text.trim(),
@@ -215,17 +225,10 @@ class _ConducteurScreenState extends State<ConducteurScreen> {
                   }
 
                   if (!dialogContext.mounted) return;
-
                   Navigator.pop(dialogContext, true);
                 } catch (e) {
                   if (!dialogContext.mounted) return;
-
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    SnackBar(
-                      content: Text('Erreur : $e'),
-                      backgroundColor: Colors.red,
-                    ),
-                  );
+                  AppSnackBar.erreur(dialogContext, 'Erreur : $e');
                 }
               },
               child: const Text('Enregistrer'),
@@ -243,8 +246,9 @@ class _ConducteurScreenState extends State<ConducteurScreen> {
 
     if (resultat == true && mounted) {
       await chargerConducteurs();
-
-      afficherMessage(
+      if (!mounted) return;
+      AppSnackBar.succes(
+        context,
         conducteur == null
             ? 'Conducteur ajouté avec succès.'
             : 'Conducteur modifié avec succès.',
@@ -255,143 +259,207 @@ class _ConducteurScreenState extends State<ConducteurScreen> {
   Future<void> supprimerConducteur(Conducteur conducteur) async {
     final confirmation = await showDialog<bool>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Supprimer le conducteur'),
-          content: Text(
-            'Voulez-vous vraiment supprimer '
-            '${conducteur.prenom} ${conducteur.nom} ?',
+      builder: (context) => AlertDialog(
+        title: const Text('Supprimer le conducteur'),
+        content: Text(
+          'Voulez-vous vraiment supprimer ${conducteur.prenom} ${conducteur.nom} ?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Annuler'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Supprimer'),
-            ),
-          ],
-        );
-      },
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
     );
 
     if (confirmation != true) return;
 
     try {
       await _repository.supprimerConducteur(conducteur.id!);
-
       await chargerConducteurs();
-
       if (!mounted) return;
-
-      afficherMessage('Conducteur supprimé avec succès.');
+      AppSnackBar.succes(context, 'Conducteur supprimé avec succès.');
     } catch (e) {
       if (!mounted) return;
-
-      afficherMessage('Suppression impossible : $e', erreur: true);
+      AppSnackBar.erreur(context, 'Suppression impossible : $e');
     }
+  }
+
+  Widget _ligneContact(IconData icone, String texte) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          Icon(icone, size: 15, color: AppColors.textSecondary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              texte,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _carteConducteur(Conducteur conducteur) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: AppColors.primary,
+                  child: Text(
+                    _initiales(conducteur),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${conducteur.prenom} ${conducteur.nom}',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      SyncStatusBadge(statutSync: conducteur.statutSync),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => ouvrirFormulaire(conducteur: conducteur),
+                  icon: const Icon(Icons.edit_outlined, size: 20),
+                  color: AppColors.secondary,
+                  tooltip: 'Modifier',
+                ),
+                IconButton(
+                  onPressed: () => supprimerConducteur(conducteur),
+                  icon: const Icon(Icons.delete_outline, size: 20),
+                  color: AppColors.error,
+                  tooltip: 'Supprimer',
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            const Divider(),
+            _ligneContact(Icons.phone_outlined, conducteur.telephone),
+            if (conducteur.email != null)
+              _ligneContact(Icons.email_outlined, conducteur.email!),
+            if (conducteur.numeroPermis != null)
+              _ligneContact(
+                Icons.credit_card_outlined,
+                'Permis : ${conducteur.numeroPermis}',
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Gestion des conducteurs')),
-      body: chargement
-          ? const Center(child: CircularProgressIndicator())
-          : conducteurs.isEmpty
-          ? const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.people_outline, size: 70, color: Colors.grey),
-                  SizedBox(height: 15),
-                  Text(
-                    'Aucun conducteur enregistré.',
-                    style: TextStyle(fontSize: 16),
-                  ),
-                ],
-              ),
-            )
-          : RefreshIndicator(
-              onRefresh: chargerConducteurs,
-              child: ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: conducteurs.length,
-                itemBuilder: (context, index) {
-                  final conducteur = conducteurs[index];
+    final liste = _conducteursFiltres;
 
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.all(12),
-                      leading: CircleAvatar(
-                        child: Text(
-                          conducteur.prenom.isNotEmpty
-                              ? conducteur.prenom[0].toUpperCase()
-                              : '?',
-                        ),
-                      ),
-                      title: Text(
-                        '${conducteur.prenom} ${conducteur.nom}',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Téléphone : ${conducteur.telephone}'),
-                            if (conducteur.email != null)
-                              Text('E-mail : ${conducteur.email}'),
-                            if (conducteur.numeroPermis != null)
-                              Text('Permis : ${conducteur.numeroPermis}'),
-                          ],
-                        ),
-                      ),
-                      trailing: PopupMenuButton<String>(
-                        onSelected: (choix) {
-                          if (choix == 'modifier') {
-                            ouvrirFormulaire(conducteur: conducteur);
-                          } else if (choix == 'supprimer') {
-                            supprimerConducteur(conducteur);
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          const PopupMenuItem(
-                            value: 'modifier',
-                            child: Row(
-                              children: [
-                                Icon(Icons.edit),
-                                SizedBox(width: 8),
-                                Text('Modifier'),
-                              ],
-                            ),
-                          ),
-                          const PopupMenuItem(
-                            value: 'supprimer',
-                            child: Row(
-                              children: [
-                                Icon(Icons.delete, color: Colors.red),
-                                SizedBox(width: 8),
-                                Text('Supprimer'),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Conducteurs'),
+        actions: [
+          IconButton(
+            onPressed: chargerConducteurs,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Actualiser',
+          ),
+        ],
+      ),
+      body: _chargement
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                  ),
+                  child: TextField(
+                    controller: _rechercheController,
+                    decoration: InputDecoration(
+                      labelText: 'Rechercher (nom, prénom, téléphone, permis)',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _recherche.isNotEmpty
+                          ? IconButton(
+                              onPressed: () => _rechercheController.clear(),
+                              icon: const Icon(Icons.clear),
+                            )
+                          : null,
                     ),
-                  );
-                },
-              ),
+                  ),
+                ),
+                Expanded(
+                  child: liste.isEmpty
+                      ? AppEmptyState(
+                          icone: Icons.people_outline,
+                          titre: _recherche.isNotEmpty
+                              ? 'Aucun conducteur trouvé'
+                              : 'Aucun conducteur enregistré',
+                          description: _recherche.isNotEmpty
+                              ? 'Essayez un autre nom ou numéro de téléphone.'
+                              : 'Ajoutez votre premier conducteur.',
+                          actionLabel: _recherche.isEmpty
+                              ? 'Ajouter un conducteur'
+                              : null,
+                          onAction: _recherche.isEmpty
+                              ? () => ouvrirFormulaire()
+                              : null,
+                        )
+                      : RefreshIndicator(
+                          onRefresh: chargerConducteurs,
+                          child: ListView.builder(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.lg,
+                              AppSpacing.sm,
+                              AppSpacing.lg,
+                              88,
+                            ),
+                            itemCount: liste.length,
+                            itemBuilder: (context, index) =>
+                                _carteConducteur(liste[index]),
+                          ),
+                        ),
+                ),
+              ],
             ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => ouvrirFormulaire(),
-        icon: const Icon(Icons.person_add),
+        icon: const Icon(Icons.person_add_outlined),
         label: const Text('Ajouter'),
       ),
     );

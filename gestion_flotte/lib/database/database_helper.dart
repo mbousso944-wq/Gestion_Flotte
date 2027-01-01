@@ -28,12 +28,13 @@ class DatabaseHelper {
 
     return await openDatabase(
       chemin,
-      version: 1,
+      version: 2,
       onConfigure: (db) async {
         // Activer les clés étrangères
         await db.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: _creerTables,
+      onUpgrade: _mettreAJourBase,
     );
   }
 
@@ -151,26 +152,101 @@ class DatabaseHelper {
     await _insererStations(db);
   }
 
+  // Données officielles des cinq stations du sujet (pages 2 et 4)
+  static const List<Map<String, String?>> _stationsInitiales = [
+    {
+      'sync_id': 'station-1',
+      'nom': 'Station Oasis Thiès',
+      'adresse': 'Route de Dakar',
+      'localisation': 'Thiès',
+      'contact': '33 951 00 00',
+    },
+    {
+      'sync_id': 'station-2',
+      'nom': 'Station Horizon Mbour',
+      'adresse': 'Avenue Caroline Faye',
+      'localisation': 'Mbour',
+      'contact': '33 957 11 22',
+    },
+    {
+      'sync_id': 'station-3',
+      'nom': 'Station Teranga Rufisque',
+      'adresse': 'Route de Bargny',
+      'localisation': 'Rufisque',
+      'contact': '33 836 44 55',
+    },
+    {
+      'sync_id': 'station-4',
+      'nom': 'Station Sahel Diamniadio',
+      'adresse': 'Sortie Pôle urbain',
+      'localisation': 'Diamniadio',
+      'contact': null,
+    },
+    {
+      'sync_id': 'station-5',
+      'nom': 'Station Baobab Kaolack',
+      'adresse': 'Route de Kaolack Centre',
+      'localisation': 'Kaolack',
+      'contact': null,
+    },
+  ];
+
   // Précharger les cinq stations du sujet
   Future<void> _insererStations(Database db) async {
-    final stations = [
-      'Station Oasis Thiès',
-      'Station Horizon Mbour',
-      'Station Teranga Rufisque',
-      'Station Sahel Diamniadio',
-      'Station Baobab Kaolack',
-    ];
-
-    for (int i = 0; i < stations.length; i++) {
+    for (final station in _stationsInitiales) {
       await db.insert('stations', {
-        'sync_id': 'station-${i + 1}',
-        'nom': stations[i],
-        'adresse': null,
-        'localisation': null,
-        'contact': null,
+        'sync_id': station['sync_id'],
+        'nom': station['nom'],
+        'adresse': station['adresse'],
+        'localisation': station['localisation'],
+        'contact': station['contact'],
         'active': 1,
         'statut_sync': 'a_synchroniser',
       });
+    }
+  }
+
+  // Mettre à jour le schéma sans perdre les données existantes
+  Future<void> _mettreAJourBase(
+    Database db,
+    int ancienneVersion,
+    int nouvelleVersion,
+  ) async {
+    if (ancienneVersion < 2) {
+      for (final station in _stationsInitiales) {
+        final existantes = await db.query(
+          'stations',
+          where: 'sync_id = ?',
+          whereArgs: [station['sync_id']],
+          limit: 1,
+        );
+
+        if (existantes.isEmpty) continue;
+
+        final actuelle = existantes.first;
+        final miseAJour = <String, Object?>{};
+
+        if (actuelle['adresse'] == null && station['adresse'] != null) {
+          miseAJour['adresse'] = station['adresse'];
+        }
+        if (actuelle['localisation'] == null &&
+            station['localisation'] != null) {
+          miseAJour['localisation'] = station['localisation'];
+        }
+        if (actuelle['contact'] == null && station['contact'] != null) {
+          miseAJour['contact'] = station['contact'];
+        }
+
+        if (miseAJour.isNotEmpty) {
+          miseAJour['statut_sync'] = 'a_synchroniser';
+          await db.update(
+            'stations',
+            miseAJour,
+            where: 'sync_id = ?',
+            whereArgs: [station['sync_id']],
+          );
+        }
+      }
     }
   }
 }
