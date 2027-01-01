@@ -1,0 +1,68 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isManager() {
+      return signedIn() && userProfile().role == 'gestionnaire';
+    }
+
+    function isDriver(conducteurSyncId) {
+      return signedIn()
+        && userProfile().role == 'conducteur'
+        && userProfile().conducteur_sync_id == conducteurSyncId;
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.firebase_uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'conducteur';
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.role == resource.data.role;
+      allow delete: if false;
+    }
+
+    match /conducteurs/{syncId} {
+      allow read, create, update: if isManager() || isDriver(syncId);
+      allow delete: if isManager();
+    }
+
+    match /stations/{syncId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isManager();
+    }
+
+    match /vehicules/{syncId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isManager();
+    }
+
+    match /affectations/{syncId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isManager();
+    }
+
+    match /bons_carburant/{bonId} {
+      allow read: if isManager()
+        || isDriver(resource.data.conducteur_sync_id);
+      allow create: if isManager()
+        || isDriver(request.resource.data.conducteur_sync_id);
+      allow update: if isManager()
+        || (isDriver(resource.data.conducteur_sync_id)
+          && request.resource.data.conducteur_sync_id
+            == resource.data.conducteur_sync_id);
+      allow delete: if isManager();
+    }
+  }
+}

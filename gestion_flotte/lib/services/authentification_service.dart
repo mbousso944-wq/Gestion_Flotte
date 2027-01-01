@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../database/database_helper.dart';
@@ -15,6 +16,10 @@ class AuthentificationService {
   static bool get inscriptionEnCours => _inscriptionEnCours;
 
   User? get utilisateurConnecte => _auth.currentUser;
+
+  Future<void> envoyerLienReinitialisation(String email) {
+    return _auth.sendPasswordResetEmail(email: email.trim());
+  }
 
   Future<UserCredential> inscrire({
     required String nom,
@@ -137,7 +142,8 @@ class AuthentificationService {
 
     final telephone = profil['telephone'] as String? ?? '';
     final conducteurSyncId = profil['conducteur_sync_id'];
-    if (role == 'conducteur' && conducteurSyncId is! String) {
+    if (role == 'conducteur' &&
+        (conducteurSyncId is! String || conducteurSyncId.trim().isEmpty)) {
       throw StateError('Le profil conducteur distant est incomplet.');
     }
 
@@ -153,15 +159,17 @@ class AuthentificationService {
       });
 
       if (role == 'conducteur') {
-        await transaction.insert('conducteurs', {
-          'sync_id': conducteurSyncId,
-          'user_id': userId,
-          'nom': nom,
-          'prenom': prenom,
-          'telephone': telephone,
-          'email': email,
-          'statut_sync': 'synchronise',
-        });
+        await _lierOuCreerConducteur(
+          transaction,
+          conducteurSyncId as String,
+          userId,
+          {
+            'nom': nom,
+            'prenom': prenom,
+            'telephone': telephone,
+            'email': email,
+          },
+        );
       }
     });
 
@@ -193,34 +201,56 @@ class AuthentificationService {
       );
     }
 
-    final conducteurExistant = await db.query(
+    await db.transaction((transaction) async {
+      await _lierOuCreerConducteur(
+        transaction,
+        conducteurSyncId,
+        userId,
+        utilisateur,
+      );
+    });
+  }
+
+  Future<void> _lierOuCreerConducteur(
+    Transaction transaction,
+    String conducteurSyncId,
+    int userId,
+    Map<String, Object?> utilisateur,
+  ) async {
+    final conducteurs = await transaction.query(
       'conducteurs',
-      columns: ['id'],
       where: 'sync_id = ?',
       whereArgs: [conducteurSyncId],
       limit: 1,
     );
 
-    await db.transaction((transaction) async {
-      if (conducteurExistant.isNotEmpty) {
+    if (conducteurs.isNotEmpty) {
+      final userIdExistant = conducteurs.first['user_id'] as int?;
+      if (userIdExistant != null && userIdExistant != userId) {
+        throw StateError(
+          'Cette fiche conducteur est déjà associée à un autre compte.',
+        );
+      }
+
+      if (userIdExistant == null) {
         await transaction.update(
           'conducteurs',
           {'user_id': userId},
           where: 'sync_id = ?',
           whereArgs: [conducteurSyncId],
         );
-        return;
       }
+      return;
+    }
 
-      await transaction.insert('conducteurs', {
-        'sync_id': conducteurSyncId,
-        'user_id': userId,
-        'nom': utilisateur['nom'],
-        'prenom': utilisateur['prenom'],
-        'telephone': utilisateur['telephone'] ?? '',
-        'email': utilisateur['email'],
-        'statut_sync': 'synchronise',
-      });
+    await transaction.insert('conducteurs', {
+      'sync_id': conducteurSyncId,
+      'user_id': userId,
+      'nom': utilisateur['nom'],
+      'prenom': utilisateur['prenom'],
+      'telephone': utilisateur['telephone'] ?? '',
+      'email': utilisateur['email'],
+      'statut_sync': 'synchronise',
     });
   }
 
