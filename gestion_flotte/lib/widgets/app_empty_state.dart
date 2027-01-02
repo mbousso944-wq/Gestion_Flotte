@@ -1,8 +1,8 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// ├ëtat vide clair et centr├® lorsqu'une liste ne contient aucune donn├®e.
+/// État vide clair et centré lorsqu'une liste ne contient aucune donnée.
 class AppEmptyState extends StatelessWidget {
   final IconData icone;
   final String titre;

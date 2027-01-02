@@ -1,8 +1,8 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// Helpers centralis├®s pour afficher des notifications coh├®rentes.
+/// Helpers centralisés pour afficher des notifications cohérentes.
 class AppSnackBar {
   AppSnackBar._();
 

@@ -1,8 +1,8 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// En-t├¬te de section uniforme avec action optionnelle ├á droite.
+/// En-tête de section uniforme avec action optionnelle à droite.
 class AppSectionHeader extends StatelessWidget {
   final String titre;
   final String? actionLabel;

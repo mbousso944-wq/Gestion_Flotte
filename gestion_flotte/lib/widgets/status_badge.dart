@@ -1,8 +1,8 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// Badge color├® en pilule pour afficher un statut (v├®hicule, station, bon, affectation).
+/// Badge coloré en pilule pour afficher un statut (véhicule, station, bon, affectation).
 class StatusBadge extends StatelessWidget {
   final String label;
   final Color couleur;
@@ -44,7 +44,7 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-/// Badge sp├®cifique pour l'├®tat de synchronisation Firebase.
+/// Badge spécifique pour l'état de synchronisation Firebase.
 class SyncStatusBadge extends StatelessWidget {
   final String statutSync;
 
@@ -54,7 +54,7 @@ class SyncStatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final estSynchronise = statutSync == 'synchronise';
     return StatusBadge(
-      label: estSynchronise ? 'Synchronis├®' : 'En attente',
+      label: estSynchronise ? 'Synchronisé' : 'En attente',
       couleur: estSynchronise ? AppColors.success : AppColors.warning,
       icone: estSynchronise
           ? Icons.cloud_done_outlined
